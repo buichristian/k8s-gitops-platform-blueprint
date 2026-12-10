@@ -27,7 +27,7 @@ jobs:
         run: |
           curl -sSfL https://github.com/kyverno/kyverno/releases/download/v1.13.4/kyverno-cli_v1.13.4_linux_x86_64.tar.gz \
             | sudo tar -xz -C /usr/local/bin kyverno
-      - uses: aquasecurity/trivy-action@v0.28.0
+      - uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: config
           scan-ref: .
