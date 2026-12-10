@@ -33,10 +33,10 @@ grafana-ui:
 	$(TOOL_PATH) kubectl --context kind-$(CLUSTER_NAME) port-forward -n monitoring svc/observability-grafana 3000:80
 
 demo-policy-block:
-	$(TOOL_PATH) bash scripts/demo-policy-block.sh
+	$(TOOL_PATH) KUBE_CONTEXT=kind-$(CLUSTER_NAME) bash scripts/demo-policy-block.sh
 
 demo-canary-rollback:
-	$(TOOL_PATH) APP_IMAGE=$(APP_IMAGE) FAILURE_IMAGE=$(FAILURE_IMAGE) bash scripts/demo-canary-rollback.sh
+	$(TOOL_PATH) KUBE_CONTEXT=kind-$(CLUSTER_NAME) APP_IMAGE=$(APP_IMAGE) FAILURE_IMAGE=$(FAILURE_IMAGE) bash scripts/demo-canary-rollback.sh
 
 test-ci:
 	$(TOOL_PATH) bash scripts/test-ci.sh

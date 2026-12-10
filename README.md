@@ -149,8 +149,9 @@ Make installed. Commands and scripts assume a POSIX shell.
    deliberately failing image, drives `/work` traffic while Prometheus measures
    the canary, waits for Argo Rollouts to abort it after the 5xx threshold is
    exceeded, then restores the known-good image. The script temporarily pauses
-   root-app self-healing to prevent Argo CD from undoing the injected failure
-   before analysis completes; its exit handler restores self-healing.
+   root and workload-app self-healing to prevent Argo CD from undoing the
+   injected failure before analysis completes; its exit handler restores the
+   known-good image and re-enables self-healing.
 5. Remove the local cluster and its data:
 
    ```sh
