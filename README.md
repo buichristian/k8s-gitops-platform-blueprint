@@ -170,11 +170,12 @@ terraform -chdir=terraform destroy
 
 `make up` is the complete experience; Terraform only creates/deletes the
 cluster. For a managed cluster, register the cluster with Argo CD using your
-organization's short-lived workload identity, set the root Application
-destination to that cluster, and switch the root `kustomization.yaml` workload
-resource from `gitops/apps/overlays/local` to the selected `staging` or `prod`
-overlay. The `terraform/cloud/` contract documents EKS/AKS module inputs and
-outputs without creating billable resources.
+organization's short-lived workload identity, set the root and child
+Application destinations to that cluster, and change
+`gitops/platform/applications/workloads.yaml` from the local workload path to
+the selected `staging` or `prod` overlay. The `terraform/cloud/` contract
+documents EKS/AKS module inputs and outputs without creating billable
+resources.
 
 ### GitHub repository
 

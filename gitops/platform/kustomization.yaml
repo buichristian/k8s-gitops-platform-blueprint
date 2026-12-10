@@ -5,4 +5,7 @@ resources:
   - applications/rollouts.yaml
   - applications/observability.yaml
   - applications/headlamp.yaml
+  - applications/observability-dashboards.yaml
+  - applications/policies.yaml
+  - applications/workloads.yaml
   - headlamp

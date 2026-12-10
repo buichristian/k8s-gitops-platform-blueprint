@@ -93,6 +93,7 @@ if [[ "$ROOT_SYNC_STATUS" != "Synced" ]]; then
 fi
 kubectl wait --for=jsonpath='{.status.health.status}'=Healthy \
   application/kyverno application/argo-rollouts application/observability application/headlamp \
+  application/observability-dashboards application/platform-policies application/platform-workloads \
   -n argocd --timeout="${BOOTSTRAP_TIMEOUT:-600s}"
 kubectl wait --for=condition=Ready \
   clusterpolicy/require-explicit-image-tag clusterpolicy/require-container-resources \

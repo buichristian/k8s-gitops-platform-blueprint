@@ -8,6 +8,9 @@
   Headlamp are installed from pinned Helm chart versions through Argo CD
   Applications. Headlamp is local-only by default and authenticates users with
   short-lived Kubernetes tokens constrained by read-only RBAC.
+- **Sync ordering:** the root App-of-Apps installs chart-based CRDs first,
+  then applies policy and dashboard Applications, and finally the workload
+  Application. This prevents custom resources from syncing before their CRDs.
 - **Data plane:** the versioned FastAPI service runs as a non-root workload with
   resource bounds, probes, a disruption budget, and a default-restrictive
   workload NetworkPolicy.

@@ -60,6 +60,18 @@ jobs:
             --namespace headlamp \
             --values "$headlamp_values" > "$headlamp_rendered"
           kubeconform -strict -ignore-missing-schemas -summary "$headlamp_rendered"
+          grep -Fq 'image: "ghcr.io/headlamp-k8s/headlamp:v0.46.0"' "$headlamp_rendered"
+          grep -Fq 'readOnlyRootFilesystem: true' "$headlamp_rendered"
+          if grep -Fq 'name: headlamp-admin' "$headlamp_rendered"; then
+            echo "Headlamp must not receive the chart's cluster-admin binding."
+            exit 1
+          fi
+          for source in policies gitops/platform/observability; do
+            rendered="$(mktemp)"
+            kustomize build "$source" > "$rendered"
+            kubeconform -strict -ignore-missing-schemas -summary "$rendered"
+            rm "$rendered"
+          done
           for overlay in local staging prod; do
             rendered="$(mktemp)"
             { kustomize build "gitops/apps/overlays/${overlay}"; cat tests/policy-compliant/valid-pod.yaml; } > "$rendered"
