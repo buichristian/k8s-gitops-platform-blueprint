@@ -43,11 +43,54 @@ GRAFANA_PASSWORD="$(openssl rand -hex 24)"
 kubectl create secret generic grafana-admin -n monitoring \
   --from-literal=admin-user=admin --from-literal=admin-password="$GRAFANA_PASSWORD" \
   --dry-run=client -o yaml | kubectl apply -f -
-echo "Grafana admin password: $GRAFANA_PASSWORD"
+echo "Grafana admin password stored in Secret grafana-admin (namespace monitoring)."
 ROOT_APPLICATION="$(mktemp)"
 sed "s#https://github.com/YOUR_ORG/k8s-gitops-platform-blueprint.git#${REPO_URL}#g" \
   "$ROOT_DIR/gitops/bootstrap/root-application.yaml" > "$ROOT_APPLICATION"
+if [[ -n "${ARGOCD_GIT_TOKEN:-}" ]]; then
+  encode_base64() {
+    printf '%s' "$1" | base64 | tr -d '\r\n'
+  }
+  cat <<EOF | kubectl apply -f -
+apiVersion: v1
+kind: Secret
+metadata:
+  name: platform-git-repo
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
+type: Opaque
+data:
+  type: $(encode_base64 git)
+  url: $(encode_base64 "$REPO_URL")
+  username: $(encode_base64 x-access-token)
+  password: $(encode_base64 "$ARGOCD_GIT_TOKEN")
+EOF
+fi
 kubectl apply -f "$ROOT_APPLICATION"
+ROOT_SYNC_STATUS=""
+for ((attempt = 0; attempt < 120; attempt++)); do
+  ROOT_SYNC_STATUS="$(kubectl -n argocd get application platform-root \
+    -o jsonpath='{.status.sync.status}' 2>/dev/null || true)"
+  if [[ "$ROOT_SYNC_STATUS" == "Synced" ]]; then
+    break
+  fi
+  ROOT_CONDITION="$(kubectl -n argocd get application platform-root \
+    -o jsonpath='{range .status.conditions[*]}{.type}{": "}{.message}{"\n"}{end}' 2>/dev/null || true)"
+  if [[ "$ROOT_CONDITION" == *"ComparisonError"* ]]; then
+    echo "Argo CD could not render application/platform-root: $ROOT_CONDITION" >&2
+    if [[ "$ROOT_CONDITION" == *"authentication required"* ]]; then
+      echo "Make the repository public or set ARGOCD_GIT_TOKEN to a read-only GitHub token." >&2
+    fi
+    exit 1
+  fi
+  sleep 5
+done
+if [[ "$ROOT_SYNC_STATUS" != "Synced" ]]; then
+  echo "Timed out waiting for application/platform-root to sync." >&2
+  kubectl -n argocd get application platform-root -o wide >&2
+  exit 1
+fi
 kubectl wait --for=jsonpath='{.status.health.status}'=Healthy \
   application/kyverno application/argo-rollouts application/observability \
   -n argocd --timeout="${BOOTSTRAP_TIMEOUT:-600s}"

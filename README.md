@@ -34,9 +34,9 @@ promotion flow, and [docs/adr/](docs/adr/) for design decisions.
 - Helm 3+ for chart inspection and managed-cluster workflows (the local
   bootstrap delegates chart installation to Argo CD).
 - A GitHub repository with an `origin` remote. Argo CD must be able to clone
-  it: public repositories work without extra setup; private repositories need
-  Argo CD repository credentials configured before sync. Local Helm charts and
-  the pinned Argo CD install manifest are fetched from their upstream sources.
+  it: public repositories work without extra setup; private repositories can
+  use a fine-grained GitHub token with read-only Contents access. Local Helm
+  charts and the pinned Argo CD install manifest are fetched from upstream.
 - Terraform 1.6+ for the optional local IaC lifecycle and CI checks.
 - Kustomize 5.5+, kubeconform, Kyverno CLI 1.13+, Trivy, and pytest for
   `make test-ci` (CI installs these tools).
@@ -45,16 +45,25 @@ On Windows, run from Git Bash/WSL with Docker Desktop Linux containers and GNU
 Make installed. Commands and scripts assume a POSIX shell.
 
 1. Make sure `git remote get-url origin` prints the GitHub URL for this
-   blueprint. For a private repository, configure Argo CD repository credentials
-   before continuing.
-2. From the repository root, run:
+   blueprint. For a private repository, from the repository root provide a
+   read-only token and run the bootstrap. In PowerShell:
+
+   ```powershell
+   $secureToken = Read-Host "GitHub token (Contents: Read)" -AsSecureString
+   $env:ARGOCD_GIT_TOKEN = [System.Net.NetworkCredential]::new("", $secureToken).Password
+   try { make up } finally { Remove-Item Env:ARGOCD_GIT_TOKEN }
+   ```
+
+   The token is stored only in a Kubernetes Secret in the local cluster, not
+   in Git. Public repositories do not need this token.
+2. For a public repository, from the repository root run:
 
    ```sh
    make up
    ```
 
    This creates one control-plane and two worker nodes, builds and loads both
-   local API images, installs Argo CD, generates a one-time Grafana password,
+   local API images, installs Argo CD, generates a Grafana password,
    and applies the root App-of-Apps. The bootstrap derives the root
    Application's Git URL from `origin` without editing tracked files.
    If a previous bootstrap left `argocd-server` in the `default` namespace,
@@ -81,8 +90,15 @@ Make installed. Commands and scripts assume a POSIX shell.
    kubectl get rollouts -n demo
    ```
 
-   The generated Grafana password is printed by `make up`. Port-forward the
-   dashboards:
+   The Grafana password is stored in a Kubernetes Secret and is not printed.
+   Retrieve it locally with:
+
+   ```sh
+   kubectl --context kind-platform -n monitoring get secret grafana-admin \
+     -o jsonpath='{.data.admin-password}' | base64 -d
+   ```
+
+   Each `make up` run generates a new password. Port-forward the dashboards:
 
    ```sh
    kubectl port-forward -n monitoring svc/observability-grafana 3000:80
