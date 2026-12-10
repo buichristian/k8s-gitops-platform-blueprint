@@ -4,15 +4,13 @@ metadata:
   name: argocd-cm
   namespace: argocd
 data:
-  resource.customizations: |
-    argoproj.io/Application:
-      health.lua: |
-        hs = {}
-        if obj.status == nil or obj.status.health == nil then
-          hs.status = "Progressing"
-          hs.message = "Waiting for child Application health status"
-        else
-          hs.status = obj.status.health.status
-          hs.message = obj.status.health.message
-        end
-        return hs
+  resource.customizations.health.argoproj.io_Application: |
+    hs = {}
+    if obj.status == nil or obj.status.health == nil then
+      hs.status = "Progressing"
+      hs.message = "Waiting for child Application health status"
+    else
+      hs.status = obj.status.health.status
+      hs.message = obj.status.health.message
+    end
+    return hs

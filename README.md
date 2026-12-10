@@ -33,8 +33,9 @@ promotion flow, and [docs/adr/](docs/adr/) for design decisions.
 - kind, kubectl, GNU Make, Bash, Python 3.12+, OpenSSL, and Git.
 - Helm 3+ for chart inspection and managed-cluster workflows (the local
   bootstrap delegates chart installation to Argo CD).
-- A **public GitHub fork/clone with an `origin` remote** (or set
-  `GIT_REPO_URL`). Argo CD fetches desired state from Git; local Helm charts and
+- A GitHub repository with an `origin` remote. Argo CD must be able to clone
+  it: public repositories work without extra setup; private repositories need
+  Argo CD repository credentials configured before sync. Local Helm charts and
   the pinned Argo CD install manifest are fetched from their upstream sources.
 - Terraform 1.6+ for the optional local IaC lifecycle and CI checks.
 - Kustomize 5.5+, kubeconform, Kyverno CLI 1.13+, Trivy, and pytest for
@@ -43,7 +44,9 @@ promotion flow, and [docs/adr/](docs/adr/) for design decisions.
 On Windows, run from Git Bash/WSL with Docker Desktop Linux containers and GNU
 Make installed. Commands and scripts assume a POSIX shell.
 
-1. Fork and clone this repository so `git remote get-url origin` resolves.
+1. Make sure `git remote get-url origin` prints the GitHub URL for this
+   blueprint. For a private repository, configure Argo CD repository credentials
+   before continuing.
 2. From the repository root, run:
 
    ```sh
@@ -52,10 +55,8 @@ Make installed. Commands and scripts assume a POSIX shell.
 
    This creates one control-plane and two worker nodes, builds and loads both
    local API images, installs Argo CD, generates a one-time Grafana password,
-   and applies the root App-of-Apps. The bootstrap sets the root Application's
-   Git URL from the clone's origin. It also replaces the sample owner in local
-   runbook links; commit and push those substitutions if you want Argo CD to
-   publish working links in alert annotations.
+   and applies the root App-of-Apps. The bootstrap derives the root
+   Application's Git URL from `origin` without editing tracked files.
 3. Wait for Argo applications and workload readiness:
 
    ```sh
@@ -113,6 +114,25 @@ destination to that cluster, and switch the root `kustomization.yaml` workload
 resource from `gitops/apps/overlays/local` to the selected `staging` or `prod`
 overlay. The `terraform/cloud/` contract documents EKS/AKS module inputs and
 outputs without creating billable resources.
+
+### GitHub repository name and publishing
+
+The recommended repository name is **`k8s-gitops-platform-blueprint`**. If the
+GitHub repository is currently named `progettone`, rename it in **Settings →
+General → Repository name**, then update the local remote:
+
+```powershell
+git remote set-url origin https://github.com/buichristian/k8s-gitops-platform-blueprint.git
+git remote -v
+```
+
+The current repository is private. Keep it private and configure Argo CD
+repository credentials, or change its visibility in **Settings → General →
+Danger Zone → Change repository visibility** if you intend to publish the
+source. Before making it public, review commit email visibility and confirm no
+private material is in the history. To upload an existing local project to a
+new empty repository, use `git init -b main`, `git add .`, `git commit`,
+`git remote add origin <GitHub-URL>`, and `git push -u origin main`.
 
 ## Repository map
 

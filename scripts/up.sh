@@ -17,12 +17,6 @@ elif [[ "$REPO_URL" == ssh://git@github.com/* ]]; then
   REPO_URL="https://github.com/${REPO_URL#ssh://git@github.com/}"
 fi
 [[ "$REPO_URL" == *.git ]] || REPO_URL="${REPO_URL}.git"
-for app_manifest in "$ROOT_DIR"/gitops/bootstrap/*.yaml "$ROOT_DIR"/gitops/platform/applications/*.yaml; do
-  sed -i "s#https://github.com/YOUR_ORG/k8s-gitops-platform-blueprint.git#${REPO_URL}#g" "$app_manifest"
-done
-GITHUB_WEB_URL="${REPO_URL%.git}"
-sed -i "s#https://github.com/YOUR_ORG/k8s-gitops-platform-blueprint#${GITHUB_WEB_URL}#g" \
-  "$ROOT_DIR/gitops/apps/base/observability.yaml"
 if ! kind get clusters | grep -qx "$CLUSTER_NAME"; then
   kind create cluster --name "$CLUSTER_NAME" --config "$ROOT_DIR/kind-config.yaml"
 fi
@@ -41,7 +35,11 @@ kubectl create secret generic grafana-admin -n monitoring \
   --from-literal=admin-user=admin --from-literal=admin-password="$GRAFANA_PASSWORD" \
   --dry-run=client -o yaml | kubectl apply -f -
 echo "Grafana admin password: $GRAFANA_PASSWORD"
-kubectl apply -f "$ROOT_DIR/gitops/bootstrap/root-application.yaml"
+ROOT_APPLICATION="$(mktemp)"
+trap 'rm -f "$ROOT_APPLICATION"' EXIT
+sed "s#https://github.com/YOUR_ORG/k8s-gitops-platform-blueprint.git#${REPO_URL}#g" \
+  "$ROOT_DIR/gitops/bootstrap/root-application.yaml" > "$ROOT_APPLICATION"
+kubectl apply -f "$ROOT_APPLICATION"
 kubectl wait --for=jsonpath='{.status.health.status}'=Healthy \
   application/kyverno application/argo-rollouts application/observability \
   -n argocd --timeout="${BOOTSTRAP_TIMEOUT:-600s}"
