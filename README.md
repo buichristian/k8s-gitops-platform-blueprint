@@ -57,6 +57,9 @@ Make installed. Commands and scripts assume a POSIX shell.
    local API images, installs Argo CD, generates a one-time Grafana password,
    and applies the root App-of-Apps. The bootstrap derives the root
    Application's Git URL from `origin` without editing tracked files.
+   If a previous bootstrap left `argocd-server` in the `default` namespace,
+   reset the disposable kind cluster with `make down` before running `make up`
+   again.
 3. Wait for Argo applications and workload readiness:
 
    ```sh

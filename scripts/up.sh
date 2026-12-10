@@ -20,6 +20,10 @@ fi
 if ! kind get clusters | grep -qx "$CLUSTER_NAME"; then
   kind create cluster --name "$CLUSTER_NAME" --config "$ROOT_DIR/kind-config.yaml"
 fi
+if kubectl -n default get deployment argocd-server >/dev/null 2>&1; then
+  echo "Found the previous Argo CD install in the default namespace. Run 'make down' and then 'make up' to recreate this local cluster." >&2
+  exit 1
+fi
 docker build --build-arg APP_VERSION=1.0.0 -t platform-api:1.0.0 "$ROOT_DIR/app"
 docker build --build-arg APP_VERSION=2.0.0 --build-arg SIMULATE_ERRORS=true -t platform-api:2.0.0 "$ROOT_DIR/app"
 kind load docker-image platform-api:1.0.0 platform-api:2.0.0 --name "$CLUSTER_NAME"
@@ -29,7 +33,7 @@ trap 'rm -f "$ARGOCD_MANIFEST" "${ROOT_APPLICATION:-$ARGOCD_MANIFEST}"' EXIT
 curl --fail --silent --show-error --location \
   https://raw.githubusercontent.com/argoproj/argo-cd/v2.13.3/manifests/install.yaml \
   --output "$ARGOCD_MANIFEST"
-kubectl apply -f "$ARGOCD_MANIFEST"
+kubectl apply -n argocd -f "$ARGOCD_MANIFEST"
 kubectl -n argocd rollout status deployment/argocd-server --timeout=180s
 kubectl apply -f "$ROOT_DIR/gitops/bootstrap/argocd-cm.yaml"
 kubectl -n argocd rollout restart statefulset/argocd-application-controller
