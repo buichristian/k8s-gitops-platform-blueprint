@@ -12,13 +12,13 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: hashicorp/setup-terraform@v3
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: 1.9.8
-      - uses: imranismail/setup-kustomize@v2
+      - uses: imranismail/setup-kustomize@v3
         with:
-          kustomize_version: 5.5.0
+          kustomize-version: 5.5.0
       - name: Install kubeconform
         run: |
           curl -sSfL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz \
@@ -59,4 +59,4 @@ jobs:
       - name: Build and scan application image
         run: |
           docker build --build-arg APP_VERSION=1.0.0 -t platform-api:ci app
-          trivy image --severity HIGH,CRITICAL --exit-code 1 platform-api:ci
+          trivy image --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 platform-api:ci

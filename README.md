@@ -156,6 +156,8 @@ new empty repository, use `git init -b main`, `git add .`, `git commit`,
 checks Kubernetes schemas (CRD schemas are intentionally skipped unless
 installed), runs Kyverno policy tests/checks, and scans configuration and the
 application image with Trivy.
+The image gate fails on HIGH/CRITICAL findings with an available fix; Debian
+base-image findings without an upstream fix do not block the build.
 
 `deploy-oidc-example.yml` is a manually dispatched reference. Configure the
 AWS/Azure repository variables for a federated GitHub identity and provide an
