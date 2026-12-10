@@ -27,6 +27,10 @@ jobs:
         run: |
           curl -sSfL https://github.com/kyverno/kyverno/releases/download/v1.13.4/kyverno-cli_v1.13.4_linux_x86_64.tar.gz \
             | sudo tar -xz -C /usr/local/bin kyverno
+      - name: Install Helm
+        run: |
+          curl -sSfL https://get.helm.sh/helm-v3.17.3-linux-amd64.tar.gz \
+            | sudo tar -xz -C /usr/local/bin --strip-components=1 linux-amd64/helm
       - uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: config
@@ -45,6 +49,17 @@ jobs:
           set -euo pipefail
           kustomize build . > rendered-root.yaml
           kubeconform -strict -ignore-missing-schemas -summary rendered-root.yaml
+          headlamp_values="$(mktemp)"
+          headlamp_rendered="$(mktemp)"
+          trap 'rm -f "$headlamp_values" "$headlamp_rendered"' EXIT
+          sed -n '/^      values: |$/,/^  destination:/p' gitops/platform/applications/headlamp.yaml \
+            | sed '1d;$d;s/^        //' > "$headlamp_values"
+          helm template headlamp headlamp \
+            --repo https://kubernetes-sigs.github.io/headlamp/ \
+            --version 0.46.0 \
+            --namespace headlamp \
+            --values "$headlamp_values" > "$headlamp_rendered"
+          kubeconform -strict -ignore-missing-schemas -summary "$headlamp_rendered"
           for overlay in local staging prod; do
             rendered="$(mktemp)"
             { kustomize build "gitops/apps/overlays/${overlay}"; cat tests/policy-compliant/valid-pod.yaml; } > "$rendered"

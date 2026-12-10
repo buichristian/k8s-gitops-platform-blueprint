@@ -1,0 +1,91 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: headlamp
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: default
+  source:
+    repoURL: https://kubernetes-sigs.github.io/headlamp/
+    chart: headlamp
+    targetRevision: 0.46.0
+    helm:
+      releaseName: headlamp
+      values: |
+        replicaCount: 2
+        fullnameOverride: headlamp
+        image:
+          tag: v0.46.0
+          pullPolicy: IfNotPresent
+        config:
+          inCluster: true
+          inClusterContextName: platform-local
+          unsafeUseServiceAccountToken: false
+          sessionTTL: 3600
+          enableHelm: false
+          watchPlugins: false
+        serviceAccount:
+          create: true
+          name: headlamp
+        clusterRoleBinding:
+          create: false
+        deploymentLabels:
+          app.kubernetes.io/part-of: platform
+          owner: platform-team
+        podLabels:
+          app.kubernetes.io/part-of: platform
+          owner: platform-team
+        podSecurityContext:
+          runAsNonRoot: true
+          runAsUser: 100
+          runAsGroup: 101
+          seccompProfile:
+            type: RuntimeDefault
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          runAsUser: 100
+          runAsGroup: 101
+          readOnlyRootFilesystem: true
+          privileged: false
+          seccompProfile:
+            type: RuntimeDefault
+          capabilities:
+            drop:
+              - ALL
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: 300m
+            memory: 256Mi
+        podDisruptionBudget:
+          enabled: true
+          minAvailable: 1
+          maxUnavailable: null
+        service:
+          type: ClusterIP
+          port: 80
+        ingress:
+          enabled: false
+        httpRoute:
+          enabled: false
+        probes:
+          livenessProbe:
+            initialDelaySeconds: 15
+            timeoutSeconds: 3
+          readinessProbe:
+            initialDelaySeconds: 5
+            timeoutSeconds: 3
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: headlamp
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

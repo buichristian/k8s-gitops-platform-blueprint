@@ -4,7 +4,7 @@ else
 SHELL := /bin/bash
 endif
 .SHELLFLAGS := -c
-.PHONY: up down status demo-policy-block demo-canary-rollback test-ci
+.PHONY: up down status headlamp-ui argocd-ui grafana-ui demo-policy-block demo-canary-rollback test-ci
 
 CLUSTER_NAME ?= platform
 APP_IMAGE ?= platform-api:1.0.0
@@ -22,6 +22,15 @@ status:
 	$(TOOL_PATH) kubectl get nodes
 	$(TOOL_PATH) kubectl get applications.argoproj.io -A
 	$(TOOL_PATH) kubectl get rollouts -A
+
+headlamp-ui:
+	$(TOOL_PATH) kubectl --context kind-$(CLUSTER_NAME) port-forward -n headlamp svc/headlamp 8081:80
+
+argocd-ui:
+	$(TOOL_PATH) kubectl --context kind-$(CLUSTER_NAME) port-forward -n argocd svc/argocd-server 8080:443
+
+grafana-ui:
+	$(TOOL_PATH) kubectl --context kind-$(CLUSTER_NAME) port-forward -n monitoring svc/observability-grafana 3000:80
 
 demo-policy-block:
 	$(TOOL_PATH) bash scripts/demo-policy-block.sh

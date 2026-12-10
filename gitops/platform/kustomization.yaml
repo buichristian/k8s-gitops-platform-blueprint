@@ -4,3 +4,5 @@ resources:
   - applications/kyverno.yaml
   - applications/rollouts.yaml
   - applications/observability.yaml
+  - applications/headlamp.yaml
+  - headlamp

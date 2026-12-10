@@ -63,8 +63,9 @@ Make installed. Commands and scripts assume a POSIX shell.
    ```
 
    This creates one control-plane and two worker nodes, builds and loads both
-   local API images, installs Argo CD, generates a Grafana password,
-   and applies the root App-of-Apps. The bootstrap derives the root
+   local API images, installs Argo CD, and applies the root App-of-Apps.
+   Argo CD installs the platform services, including Headlamp, from pinned
+   Helm chart versions. The bootstrap derives the root
    Application's Git URL from `origin` without editing tracked files.
    If a previous bootstrap left `argocd-server` in the `default` namespace,
    reset the disposable kind cluster with `make down` before running `make up`
@@ -90,6 +91,40 @@ Make installed. Commands and scripts assume a POSIX shell.
    kubectl get rollouts -n demo
    ```
 
+   [Headlamp](https://headlamp.dev/) provides a read-only cluster UI for nodes,
+   namespaces, pods, workloads, events, GitOps resources, and policy reports.
+   It is exposed only as a ClusterIP service. Start this in a terminal and keep
+   it running:
+
+   ```sh
+   make headlamp-ui
+   ```
+
+   Open `http://localhost:8081`, select the `platform-local` cluster, then
+   generate a short-lived read-only login token in another terminal and paste
+   it into Headlamp:
+
+   ```sh
+   kubectl --context kind-platform -n headlamp create token headlamp --duration=1h
+   ```
+
+   Its RBAC does not allow changing resources or reading Kubernetes Secrets.
+   Treat the printed token as a credential; do not share or commit it. Do not
+   expose Headlamp through an ingress without configuring user authentication
+   first.
+
+   Argo CD shows GitOps sync and application health at `https://localhost:8080`;
+   start its local tunnel with `make argocd-ui`. Sign in as `admin`; retrieve
+   the initial password locally with:
+
+   ```sh
+   kubectl --context kind-platform -n argocd get secret argocd-initial-admin-secret \
+     -o jsonpath='{.data.password}' | base64 -d
+   ```
+
+   Grafana shows metrics, alerts, and dashboards at `http://localhost:3000`;
+   start its local tunnel with `make grafana-ui`.
+
    The Grafana password is stored in a Kubernetes Secret and is not printed.
    Retrieve it locally with:
 
@@ -98,14 +133,8 @@ Make installed. Commands and scripts assume a POSIX shell.
      -o jsonpath='{.data.admin-password}' | base64 -d
    ```
 
-   Each `make up` run generates a new password. Port-forward the dashboards:
-
-   ```sh
-   kubectl port-forward -n monitoring svc/observability-grafana 3000:80
-   ```
-
-   Open `http://localhost:3000` (user `admin`). Prometheus is available with
-   `kubectl port-forward -n monitoring svc/observability-kube-prometheus-prometheus 9090:9090`.
+   Each `make up` run generates a new password. Prometheus is available with
+   `kubectl --context kind-platform port-forward -n monitoring svc/observability-kube-prometheus-prometheus 9090:9090`.
    To access the API, use `kubectl port-forward -n demo svc/platform-api 8080:80`
    and query `http://localhost:8080/version`.
 
@@ -161,7 +190,8 @@ credentials; private forks can provide a read-only GitHub token with
 - `app/`: instrumented FastAPI service, unit tests, non-root image.
 - `terraform/`: local kind lifecycle and cloud module interface.
 - `gitops/bootstrap/`: Argo CD root Application.
-- `gitops/platform/`: pinned platform chart Applications and dashboard.
+- `gitops/platform/`: pinned platform chart Applications, read-only Headlamp
+  access, and Grafana dashboard.
 - `gitops/apps/`: Rollout, services, PDB, NetworkPolicy, alerts, and
   `local`/`staging`/`prod` overlays.
 - `policies/`: enforced Kyverno policies and CLI test definitions.

@@ -4,8 +4,10 @@
 
 - **Control plane:** kind locally or a managed EKS/AKS control plane; Argo CD
   reconciles Git state. Kyverno admission policies gate Pod creation.
-- **Platform services:** Kyverno, Argo Rollouts, Prometheus, and Grafana are
-  installed from pinned Helm chart versions through Argo CD Applications.
+- **Platform services:** Kyverno, Argo Rollouts, Prometheus, Grafana, and
+  Headlamp are installed from pinned Helm chart versions through Argo CD
+  Applications. Headlamp is local-only by default and authenticates users with
+  short-lived Kubernetes tokens constrained by read-only RBAC.
 - **Data plane:** the versioned FastAPI service runs as a non-root workload with
   resource bounds, probes, a disruption budget, and a default-restrictive
   workload NetworkPolicy.
@@ -20,6 +22,8 @@ flowchart LR
   Git --> Argo[Argo CD App-of-Apps]
   Argo --> Policy[Kyverno admission]
   Argo --> Rollouts[Argo Rollouts]
+  Argo --> Headlamp[Headlamp cluster UI]
+  Headlamp -->|short-lived read-only token| KubeAPI[Kubernetes API]
   Rollouts --> API[Stable + canary API]
   API --> Prom[Prometheus]
   Prom -->|error-rate analysis| Rollouts
