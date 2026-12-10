@@ -2,7 +2,7 @@
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CLUSTER_NAME="${CLUSTER_NAME:-platform}"
-for tool in docker kind kubectl git openssl python; do
+for tool in docker kind kubectl git openssl python curl; do
   command -v "$tool" >/dev/null || { echo "Required command not found: $tool" >&2; exit 1; }
 done
 docker info >/dev/null
@@ -24,7 +24,12 @@ docker build --build-arg APP_VERSION=1.0.0 -t platform-api:1.0.0 "$ROOT_DIR/app"
 docker build --build-arg APP_VERSION=2.0.0 --build-arg SIMULATE_ERRORS=true -t platform-api:2.0.0 "$ROOT_DIR/app"
 kind load docker-image platform-api:1.0.0 platform-api:2.0.0 --name "$CLUSTER_NAME"
 kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
-kubectl apply -f https://raw.githubusercontent.com/argoproj/argo-cd/v2.13.3/manifests/install.yaml
+ARGOCD_MANIFEST="$(mktemp)"
+trap 'rm -f "$ARGOCD_MANIFEST" "${ROOT_APPLICATION:-$ARGOCD_MANIFEST}"' EXIT
+curl --fail --silent --show-error --location \
+  https://raw.githubusercontent.com/argoproj/argo-cd/v2.13.3/manifests/install.yaml \
+  --output "$ARGOCD_MANIFEST"
+kubectl apply -f "$ARGOCD_MANIFEST"
 kubectl -n argocd rollout status deployment/argocd-server --timeout=180s
 kubectl apply -f "$ROOT_DIR/gitops/bootstrap/argocd-cm.yaml"
 kubectl -n argocd rollout restart statefulset/argocd-application-controller
@@ -36,7 +41,6 @@ kubectl create secret generic grafana-admin -n monitoring \
   --dry-run=client -o yaml | kubectl apply -f -
 echo "Grafana admin password: $GRAFANA_PASSWORD"
 ROOT_APPLICATION="$(mktemp)"
-trap 'rm -f "$ROOT_APPLICATION"' EXIT
 sed "s#https://github.com/YOUR_ORG/k8s-gitops-platform-blueprint.git#${REPO_URL}#g" \
   "$ROOT_DIR/gitops/bootstrap/root-application.yaml" > "$ROOT_APPLICATION"
 kubectl apply -f "$ROOT_APPLICATION"

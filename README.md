@@ -30,7 +30,7 @@ promotion flow, and [docs/adr/](docs/adr/) for design decisions.
 
 - Docker Engine/Desktop with Linux containers and enough memory for three kind
   nodes plus Argo CD, Kyverno, Rollouts, and Prometheus (recommend 8 GB free).
-- kind, kubectl, GNU Make, Bash, Python 3.12+, OpenSSL, and Git.
+- kind, kubectl, GNU Make, Bash, Python 3.12+, OpenSSL, curl, and Git.
 - Helm 3+ for chart inspection and managed-cluster workflows (the local
   bootstrap delegates chart installation to Argo CD).
 - A GitHub repository with an `origin` remote. Argo CD must be able to clone
