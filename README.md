@@ -147,24 +147,14 @@ resource from `gitops/apps/overlays/local` to the selected `staging` or `prod`
 overlay. The `terraform/cloud/` contract documents EKS/AKS module inputs and
 outputs without creating billable resources.
 
-### GitHub repository name and publishing
+### GitHub repository
 
-The recommended repository name is **`k8s-gitops-platform-blueprint`**. If the
-GitHub repository is currently named `progettone`, rename it in **Settings →
-General → Repository name**, then update the local remote:
-
-```powershell
-git remote set-url origin https://github.com/buichristian/k8s-gitops-platform-blueprint.git
-git remote -v
-```
-
-The current repository is private. Keep it private and configure Argo CD
-repository credentials, or change its visibility in **Settings → General →
-Danger Zone → Change repository visibility** if you intend to publish the
-source. Before making it public, review commit email visibility and confirm no
-private material is in the history. To upload an existing local project to a
-new empty repository, use `git init -b main`, `git add .`, `git commit`,
-`git remote add origin <GitHub-URL>`, and `git push -u origin main`.
+This blueprint is published at
+[`buichristian/k8s-gitops-platform-blueprint`](https://github.com/buichristian/k8s-gitops-platform-blueprint).
+The bootstrap reads the Git URL from the local `origin` remote, so forks should
+set `origin` to their own repository. Public repositories need no Argo CD Git
+credentials; private forks can provide a read-only GitHub token with
+`ARGOCD_GIT_TOKEN`.
 
 ## Repository map
 
@@ -210,3 +200,7 @@ The local Grafana secret is generated at bootstrap and is not committed. The
 cloud workflow uses short-lived OIDC identity; it contains no cloud access
 keys. The sample chart versions and application version are intentionally
 explicit and should be upgraded through reviewed changes.
+
+## License
+
+This project is released under the [MIT License](LICENSE).

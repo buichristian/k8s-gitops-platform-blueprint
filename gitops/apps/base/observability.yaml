@@ -33,18 +33,18 @@ spec:
           labels: { severity: warning }
           annotations:
             summary: Platform API error rate exceeds 5%
-            runbook_url: https://github.com/buichristian/progettone/blob/main/docs/runbooks/high-error-rate.md
+            runbook_url: https://github.com/buichristian/k8s-gitops-platform-blueprint/blob/main/docs/runbooks/high-error-rate.md
         - alert: PodCrashLooping
           expr: kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff",namespace="demo"} > 0
           for: 5m
           labels: { severity: critical }
           annotations:
             summary: A platform API pod is crash-looping
-            runbook_url: https://github.com/buichristian/progettone/blob/main/docs/runbooks/pod-crashlooping.md
+            runbook_url: https://github.com/buichristian/k8s-gitops-platform-blueprint/blob/main/docs/runbooks/pod-crashlooping.md
         - alert: RolloutDegraded
           expr: rollout_info{namespace="demo",name="platform-api",phase="Degraded"} == 1
           for: 1m
           labels: { severity: critical }
           annotations:
             summary: Platform API rollout is degraded
-            runbook_url: https://github.com/buichristian/progettone/blob/main/docs/runbooks/rollout-degraded.md
+            runbook_url: https://github.com/buichristian/k8s-gitops-platform-blueprint/blob/main/docs/runbooks/rollout-degraded.md
