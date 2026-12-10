@@ -60,6 +60,19 @@ Make installed. Commands and scripts assume a POSIX shell.
    If a previous bootstrap left `argocd-server` in the `default` namespace,
    reset the disposable kind cluster with `make down` before running `make up`
    again.
+
+   If `make up` exits with an error, the cluster is not automatically removed.
+   Inspect the remaining pods and the controller's previous crash log with:
+
+   ```sh
+   kubectl --context kind-platform get pods -n argocd -o wide
+   kubectl --context kind-platform describe pod -n argocd argocd-application-controller-0
+   kubectl --context kind-platform logs -n argocd pod/argocd-application-controller-0 --previous --tail=80
+   kubectl --context kind-platform get events -n argocd --sort-by=.metadata.creationTimestamp
+   ```
+
+   `make down` is only needed when you intentionally want to delete and recreate
+   the local cluster.
 3. Wait for Argo applications and workload readiness:
 
    ```sh
