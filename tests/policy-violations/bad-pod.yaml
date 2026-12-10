@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: noncompliant
+  namespace: demo
+spec:
+  containers:
+    - name: unsafe
+      image: nginx:latest
+      securityContext:
+        privileged: true

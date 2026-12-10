@@ -1,0 +1,36 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-pod-security
+spec:
+  background: true
+  validationFailureAction: Enforce
+  rules:
+    - name: require-nonroot-and-nonprivileged
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+                - kube-public
+                - kube-node-lease
+                - argocd
+                - kyverno
+                - argo-rollouts
+                - monitoring
+      validate:
+        message: "Containers must run as non-root and must not be privileged."
+        pattern:
+          spec:
+            containers:
+              - securityContext:
+                  runAsNonRoot: true
+                  =(privileged): false
+            =(initContainers):
+              - securityContext:
+                  runAsNonRoot: true
+                  =(privileged): false

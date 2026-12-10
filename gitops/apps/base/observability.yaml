@@ -1,0 +1,50 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: platform-api
+  labels:
+    app.kubernetes.io/name: platform-api
+    app.kubernetes.io/part-of: platform
+    owner: platform-team
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: platform-api
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: platform-api-alerts
+  labels:
+    app.kubernetes.io/name: platform-api
+    app.kubernetes.io/part-of: platform
+    owner: platform-team
+spec:
+  groups:
+    - name: platform-api
+      rules:
+        - alert: HighErrorRate
+          expr: sum(rate(app_http_requests_total{status=~"5.."}[2m])) / clamp_min(sum(rate(app_http_requests_total[2m])), 0.001) > 0.05
+          for: 2m
+          labels: { severity: warning }
+          annotations:
+            summary: Platform API error rate exceeds 5%
+            runbook_url: https://github.com/YOUR_ORG/k8s-gitops-platform-blueprint/blob/main/docs/runbooks/high-error-rate.md
+        - alert: PodCrashLooping
+          expr: kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff",namespace="demo"} > 0
+          for: 5m
+          labels: { severity: critical }
+          annotations:
+            summary: A platform API pod is crash-looping
+            runbook_url: https://github.com/YOUR_ORG/k8s-gitops-platform-blueprint/blob/main/docs/runbooks/pod-crashlooping.md
+        - alert: RolloutDegraded
+          expr: rollout_info{namespace="demo",name="platform-api",phase="Degraded"} == 1
+          for: 1m
+          labels: { severity: critical }
+          annotations:
+            summary: Platform API rollout is degraded
+            runbook_url: https://github.com/YOUR_ORG/k8s-gitops-platform-blueprint/blob/main/docs/runbooks/rollout-degraded.md

@@ -1,0 +1,65 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-explicit-image-tag
+spec:
+  background: true
+  validationFailureAction: Enforce
+  rules:
+    - name: require-explicit-image-reference
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+                - kube-public
+                - kube-node-lease
+                - argocd
+                - kyverno
+                - argo-rollouts
+                - monitoring
+      validate:
+        message: "Every container image must use an explicit tag or sha256 digest."
+        foreach:
+          - list: request.object.spec.containers
+            deny:
+              conditions:
+                any:
+                  - key: "{{ regex_match('^.+(:[A-Za-z0-9_][A-Za-z0-9_.-]*|@sha256:[a-f0-9]{64})$', element.image) }}"
+                    operator: Equals
+                    value: false
+          - list: request.object.spec.initContainers
+            deny:
+              conditions:
+                any:
+                  - key: "{{ regex_match('^.+(:[A-Za-z0-9_][A-Za-z0-9_.-]*|@sha256:[a-f0-9]{64})$', element.image) }}"
+                    operator: Equals
+                    value: false
+    - name: disallow-latest
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+                - kube-public
+                - kube-node-lease
+                - argocd
+                - kyverno
+                - argo-rollouts
+                - monitoring
+      validate:
+        message: "Use a pinned image version or digest; the :latest tag is forbidden."
+        pattern:
+          spec:
+            containers:
+              - image: "!*:latest"
+            =(initContainers):
+              - image: "!*:latest"

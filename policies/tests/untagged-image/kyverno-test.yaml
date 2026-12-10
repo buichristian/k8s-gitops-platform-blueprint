@@ -1,0 +1,19 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: require-explicit-image-reference
+policies:
+  - ../../require-image-tag.yaml
+resources:
+  - ../../../tests/policy-violations/untagged-image-pod.yaml
+results:
+  - policy: require-explicit-image-tag
+    rule: require-explicit-image-reference
+    resources: [untagged-image]
+    kind: Pod
+    result: fail
+  - policy: require-explicit-image-tag
+    rule: disallow-latest
+    resources: [untagged-image]
+    kind: Pod
+    result: pass

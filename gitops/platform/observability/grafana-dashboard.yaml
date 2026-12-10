@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: platform-golden-signals
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+data:
+  golden-signals.json: |
+    {
+      "annotations": {"list": []},
+      "editable": true,
+      "panels": [
+        {
+          "title": "Request rate (traffic)",
+          "type": "timeseries",
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{"expr": "sum(rate(app_http_requests_total{namespace=\"demo\"}[5m]))", "legendFormat": "req/s"}],
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0}
+        },
+        {
+          "title": "HTTP 5xx ratio (errors)",
+          "type": "timeseries",
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{"expr": "sum(rate(app_http_requests_total{namespace=\"demo\",status=~\"5..\"}[5m])) / clamp_min(sum(rate(app_http_requests_total{namespace=\"demo\"}[5m])), 0.001)", "legendFormat": "error ratio"}],
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0}
+        },
+        {
+          "title": "Request latency p95 (latency)",
+          "type": "timeseries",
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{"expr": "histogram_quantile(0.95, sum by (le) (rate(app_http_request_duration_seconds_bucket{namespace=\"demo\"}[5m])))", "legendFormat": "p95 seconds"}],
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8}
+        },
+        {
+          "title": "CPU / requested CPU (saturation)",
+          "type": "timeseries",
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{"expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"demo\",container=\"platform-api\"}[5m])) / clamp_min(sum(kube_pod_container_resource_requests{namespace=\"demo\",container=\"platform-api\",resource=\"cpu\"}), 0.001)", "legendFormat": "requested CPU ratio"}],
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8}
+        }
+      ],
+      "schemaVersion": 39,
+      "title": "Platform API - Golden Signals",
+      "uid": "platform-golden-signals",
+      "version": 1
+    }

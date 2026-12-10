@@ -1,0 +1,62 @@
+name: PR validation
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+      - uses: imranismail/setup-kustomize@v2
+        with:
+          kustomize_version: 5.5.0
+      - name: Install kubeconform
+        run: |
+          curl -sSfL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz \
+            | sudo tar -xz -C /usr/local/bin kubeconform
+      - name: Install Kyverno CLI
+        run: |
+          curl -sSfL https://github.com/kyverno/kyverno/releases/download/v1.13.4/kyverno-cli_v1.13.4_linux_x86_64.tar.gz \
+            | sudo tar -xz -C /usr/local/bin kyverno
+      - uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          skip-dirs: tests/policy-violations,tests/policy-compliant
+      - name: Terraform checks
+        run: |
+          terraform fmt -check -recursive terraform
+          terraform -chdir=terraform init -backend=false -input=false
+          terraform -chdir=terraform validate
+      - name: Render and validate overlays
+        shell: bash
+        run: |
+          set -euo pipefail
+          kustomize build . > rendered-root.yaml
+          kubeconform -strict -ignore-missing-schemas -summary rendered-root.yaml
+          for overlay in local staging prod; do
+            rendered="$(mktemp)"
+            { kustomize build "gitops/apps/overlays/${overlay}"; cat tests/policy-compliant/valid-pod.yaml; } > "$rendered"
+            kubeconform -strict -ignore-missing-schemas -summary "$rendered"
+            kyverno apply policies/require-image-tag.yaml --resource "$rendered"
+            kyverno apply policies/require-resources.yaml --resource "$rendered"
+            kyverno apply policies/require-security-context.yaml --resource "$rendered"
+            kyverno apply policies/require-standard-labels.yaml --resource "$rendered"
+            rm "$rendered"
+          done
+          kyverno test policies/tests
+      - name: Build and scan application image
+        run: |
+          docker build --build-arg APP_VERSION=1.0.0 -t platform-api:ci app
+          trivy image --severity HIGH,CRITICAL --exit-code 1 platform-api:ci

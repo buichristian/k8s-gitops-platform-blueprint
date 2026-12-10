@@ -1,0 +1,59 @@
+name: GitOps image promotion (OIDC reference)
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Immutable version tag already published to GHCR
+        required: true
+        type: string
+      cloud:
+        description: Cloud federation example
+        required: true
+        type: choice
+        options: [aws, azure]
+
+permissions:
+  contents: read
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Authenticate to AWS using GitHub OIDC
+        if: inputs.cloud == 'aws'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_GITOPS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Authenticate to Azure using GitHub OIDC
+        if: inputs.cloud == 'azure'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Promote immutable image reference
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          if [[ ! "$IMAGE_TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+            echo "image_tag must be a version tag" >&2
+            exit 1
+          fi
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          sed -i -E "s#value: ghcr.io/[^/]+/platform-api:[^[:space:]]+#value: ghcr.io/${owner}/platform-api:${IMAGE_TAG}#" gitops/apps/overlays/staging/kustomization.yaml
+      - uses: peter-evans/create-pull-request@v7
+        with:
+          branch: automation/promote-${{ inputs.image_tag }}
+          title: "chore(gitops): promote platform API ${{ inputs.image_tag }}"
+          commit-message: "chore(gitops): promote platform API ${{ inputs.image_tag }}"
+          body: |
+            Promotes the prebuilt immutable image reference in the staging overlay.
+            Argo CD reconciles this change after merge; CI does not apply manifests to a cluster.
+          add-paths: gitops/apps/overlays/staging/kustomization.yaml

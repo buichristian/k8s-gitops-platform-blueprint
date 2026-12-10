@@ -1,0 +1,32 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-platform-labels
+spec:
+  background: true
+  validationFailureAction: Enforce
+  rules:
+    - name: require-platform-ownership
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+                - kube-public
+                - kube-node-lease
+                - argocd
+                - kyverno
+                - argo-rollouts
+                - monitoring
+      validate:
+        message: "Pods must include app.kubernetes.io/name, app.kubernetes.io/part-of, and owner labels."
+        pattern:
+          metadata:
+            labels:
+              app.kubernetes.io/name: "?*"
+              app.kubernetes.io/part-of: "?*"
+              owner: "?*"

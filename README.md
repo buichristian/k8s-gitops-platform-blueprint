@@ -1,0 +1,158 @@
+# k8s-gitops-platform-blueprint
+
+An end-to-end, local-first Internal Developer Platform blueprint: kind,
+Terraform, Argo CD App-of-Apps, Kyverno admission controls, Argo Rollouts
+progressive delivery, Prometheus/Grafana, and pull-request-only image promotion.
+The local cluster uses no cloud account or paid services.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  PR[Developer pull request] --> CI[Validation, policy tests, Trivy]
+  CI --> Git[(GitOps overlays)]
+  Git --> Argo[Argo CD]
+  Argo --> Kyverno[Kyverno admission]
+  Argo --> Rollouts[Argo Rollouts]
+  Rollouts --> API[FastAPI stable and canary]
+  API --> Prom[Prometheus]
+  Prom -->|5xx analysis| Rollouts
+  Prom --> Grafana[Golden Signals dashboard]
+  CI -->|GitHub OIDC| Cloud[AWS or Azure identity]
+```
+
+See [docs/architecture.md](docs/architecture.md) for trust boundaries and the
+promotion flow, and [docs/adr/](docs/adr/) for design decisions.
+
+## Local quickstart
+
+### Host prerequisites
+
+- Docker Engine/Desktop with Linux containers and enough memory for three kind
+  nodes plus Argo CD, Kyverno, Rollouts, and Prometheus (recommend 8 GB free).
+- kind, kubectl, GNU Make, Bash, Python 3.12+, OpenSSL, and Git.
+- Helm 3+ for chart inspection and managed-cluster workflows (the local
+  bootstrap delegates chart installation to Argo CD).
+- A **public GitHub fork/clone with an `origin` remote** (or set
+  `GIT_REPO_URL`). Argo CD fetches desired state from Git; local Helm charts and
+  the pinned Argo CD install manifest are fetched from their upstream sources.
+- Terraform 1.6+ for the optional local IaC lifecycle and CI checks.
+- Kustomize 5.5+, kubeconform, Kyverno CLI 1.13+, Trivy, and pytest for
+  `make test-ci` (CI installs these tools).
+
+On Windows, run from Git Bash/WSL with Docker Desktop Linux containers and GNU
+Make installed. Commands and scripts assume a POSIX shell.
+
+1. Fork and clone this repository so `git remote get-url origin` resolves.
+2. From the repository root, run:
+
+   ```sh
+   make up
+   ```
+
+   This creates one control-plane and two worker nodes, builds and loads both
+   local API images, installs Argo CD, generates a one-time Grafana password,
+   and applies the root App-of-Apps. The bootstrap sets the root Application's
+   Git URL from the clone's origin. It also replaces the sample owner in local
+   runbook links; commit and push those substitutions if you want Argo CD to
+   publish working links in alert annotations.
+3. Wait for Argo applications and workload readiness:
+
+   ```sh
+   kubectl get applications -n argocd
+   kubectl get pods -A
+   kubectl get rollouts -n demo
+   ```
+
+   The generated Grafana password is printed by `make up`. Port-forward the
+   dashboards:
+
+   ```sh
+   kubectl port-forward -n monitoring svc/observability-grafana 3000:80
+   ```
+
+   Open `http://localhost:3000` (user `admin`). Prometheus is available with
+   `kubectl port-forward -n monitoring svc/observability-kube-prometheus-prometheus 9090:9090`.
+   To access the API, use `kubectl port-forward -n demo svc/platform-api 8080:80`
+   and query `http://localhost:8080/version`.
+
+4. Run both guardrail and recovery scenarios:
+
+   ```sh
+   make demo-policy-block
+   make demo-canary-rollback
+   ```
+
+   The first command must be rejected by Kyverno. The second swaps in a
+   deliberately failing image, drives `/work` traffic while Prometheus measures
+   the canary, waits for Argo Rollouts to abort it after the 5xx threshold is
+   exceeded, then restores the known-good image. The script temporarily pauses
+   root-app self-healing to prevent Argo CD from undoing the injected failure
+   before analysis completes; its exit handler restores self-healing.
+5. Remove the local cluster and its data:
+
+   ```sh
+   make down
+   ```
+
+### Terraform lifecycle
+
+`terraform/` uses the kind CLI through a Terraform-managed lifecycle:
+
+```sh
+terraform -chdir=terraform init
+terraform -chdir=terraform validate
+terraform -chdir=terraform apply
+terraform -chdir=terraform destroy
+```
+
+`make up` is the complete experience; Terraform only creates/deletes the
+cluster. For a managed cluster, register the cluster with Argo CD using your
+organization's short-lived workload identity, set the root Application
+destination to that cluster, and switch the root `kustomization.yaml` workload
+resource from `gitops/apps/overlays/local` to the selected `staging` or `prod`
+overlay. The `terraform/cloud/` contract documents EKS/AKS module inputs and
+outputs without creating billable resources.
+
+## Repository map
+
+- `app/`: instrumented FastAPI service, unit tests, non-root image.
+- `terraform/`: local kind lifecycle and cloud module interface.
+- `gitops/bootstrap/`: Argo CD root Application.
+- `gitops/platform/`: pinned platform chart Applications and dashboard.
+- `gitops/apps/`: Rollout, services, PDB, NetworkPolicy, alerts, and
+  `local`/`staging`/`prod` overlays.
+- `policies/`: enforced Kyverno policies and CLI test definitions.
+- `tests/policy-violations/`: intentionally invalid admission fixture.
+- `.github/workflows/`: PR validation and OIDC GitOps promotion example.
+- `docs/runbooks/`: actionable alert response instructions.
+
+## CI and promotion
+
+`pr-validation.yml` formats and validates Terraform, renders all overlays,
+checks Kubernetes schemas (CRD schemas are intentionally skipped unless
+installed), runs Kyverno policy tests/checks, and scans configuration and the
+application image with Trivy.
+
+`deploy-oidc-example.yml` is a manually dispatched reference. Configure the
+AWS/Azure repository variables for a federated GitHub identity and provide an
+already published immutable image tag. It opens a staging-overlay pull request;
+it never runs `kubectl apply`. Review and merge the PR to let Argo CD reconcile.
+For private Git repositories, configure Argo CD repository credentials through
+your organization-approved secret manager before enabling automation.
+
+## Security and production adaptation
+
+The demo includes non-root containers, seccomp, dropped capabilities, read-only
+root filesystem, resource requests/limits, probes, a PDB, workload network
+policy, pinned chart/image versions, and admission checks. ClusterPolicies apply
+to workload Pods by default and exclude the platform and Kubernetes system
+namespaces; review those exclusions when adding operators. Tighten the default
+Argo CD AppProject/repository scope,
+externalize Grafana credentials, add image-signature verification, and
+configure ingress/storage/networking before production use.
+
+The local Grafana secret is generated at bootstrap and is not committed. The
+cloud workflow uses short-lived OIDC identity; it contains no cloud access
+keys. The sample chart versions and application version are intentionally
+explicit and should be upgraded through reviewed changes.
