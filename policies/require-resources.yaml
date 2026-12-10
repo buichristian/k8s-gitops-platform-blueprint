@@ -18,6 +18,7 @@ spec:
                 - kube-system
                 - kube-public
                 - kube-node-lease
+                - local-path-storage
                 - argocd
                 - kyverno
                 - argo-rollouts

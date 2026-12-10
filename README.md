@@ -198,6 +198,7 @@ credentials; private forks can provide a read-only GitHub token with
   `local`/`staging`/`prod` overlays.
 - `policies/`: enforced Kyverno policies and CLI test definitions.
 - `tests/policy-violations/`: intentionally invalid admission fixture.
+- `tests/policy-exemptions/`: fixture for the kind system namespace exemption.
 - `.github/workflows/`: PR validation and OIDC GitOps promotion example.
 - `docs/runbooks/`: actionable alert response instructions.
 
@@ -223,8 +224,9 @@ The demo includes non-root containers, seccomp, dropped capabilities, read-only
 root filesystem, resource requests/limits, probes, a PDB, workload network
 policy, pinned chart/image versions, and admission checks. ClusterPolicies apply
 to workload Pods by default and exclude the platform and Kubernetes system
-namespaces; review those exclusions when adding operators. Tighten the default
-Argo CD AppProject/repository scope,
+namespaces, including kind's `local-path-storage` support namespace; review
+those exclusions when adding operators. Tighten the default Argo CD
+AppProject/repository scope,
 externalize Grafana credentials, add image-signature verification, and
 configure ingress/storage/networking before production use.
 

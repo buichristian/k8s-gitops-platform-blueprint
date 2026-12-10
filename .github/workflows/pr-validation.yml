@@ -37,7 +37,7 @@ jobs:
           scan-ref: .
           severity: HIGH,CRITICAL
           exit-code: "1"
-          skip-dirs: tests/policy-violations,tests/policy-compliant
+          skip-dirs: tests/policy-violations,tests/policy-compliant,tests/policy-exemptions
       - name: Terraform checks
         run: |
           terraform fmt -check -recursive terraform
@@ -81,6 +81,9 @@ jobs:
             kyverno apply policies/require-security-context.yaml --resource "$rendered"
             kyverno apply policies/require-standard-labels.yaml --resource "$rendered"
             rm "$rendered"
+          done
+          for policy in policies/require-*.yaml; do
+            kyverno apply "$policy" --resource tests/policy-exemptions/local-path-pod.yaml
           done
           kyverno test policies/tests
       - name: Build and scan application image

@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: local-path-exempt
+  namespace: local-path-storage
+spec:
+  containers:
+    - name: provisioner
+      image: busybox:latest
+      securityContext:
+        runAsNonRoot: false
+        privileged: true
